@@ -4,7 +4,7 @@ Offline copy of the **Math AA (analysis and approaches)** exercise bank (2024 ed
 Math AA HL / old Math HL tests from [christosnikolaidis.com](https://www.christosnikolaidis.com/en/maa-exercise/),
 wrapped in a small static page with a per-topic question tracker.
 
-**Live:** https://chxyin.github.io/mathaa/
+**Live:** https://chxyin.github.io/shuxue/
 
 ## What's inside
 
@@ -24,10 +24,28 @@ Each topic is two cards: the wide one lists the pdfs, the narrow one on the righ
 questions you've done in each pdf**, with a slider, `−`/`+` per pdf, and a per-topic total
 (`Topic 1 · 0 / 397` … `Topic 5 · 0 / 633`).
 
-Progress lives in `localStorage` (`maa.archive.v1.qset`), so it is per browser and per origin —
-that is, the numbers you type on the Pages site are separate from the ones on a local copy of
-`index.html`. Open / closed topics and scroll position are remembered too
-(`maa.archive.v1.open`, `maa.archive.v1.scroll`).
+Progress is saved to `localStorage` (`maa.archive.v1.qset` + per-topic timestamps in
+`maa.archive.v1.qset.t`), so it survives reloads. Open / closed topics and scroll position are
+remembered too (`maa.archive.v1.open`, `maa.archive.v1.scroll`).
+
+### Sync across devices
+
+`localStorage` is per browser per site, so on its own it can't follow you from laptop to phone.
+The **云同步** button in the toolbar fixes that:
+
+1. Create a GitHub token once — [github.com/settings/tokens/new?scopes=gist](https://github.com/settings/tokens/new?scopes=gist)
+   (`gist` scope only, no expiration is fine) — and paste it into the panel.
+2. The page stores the numbers in a **secret gist** in your own account (`maa-tracker.json`) and
+   finds it again automatically.
+3. On the other device, open the site, paste the same token, and the digits appear.
+
+Nothing is written to this repo; the token lives only in that browser's `localStorage`
+(`maa.archive.v1.sync`). Edits are pushed ~1 s after you stop clicking, and pulled on load, on
+tab focus and every 60 s. Merging is per topic, newest edit wins, so working on topic 1 on one
+device and topic 5 on another keeps both; a topic cleared on one device clears on the other.
+Without a token the page is unchanged and fully offline.
+
+There are also **导出备份 / 导入备份** buttons in the panel (plain JSON) if you prefer a file.
 
 ## Notes
 
@@ -38,3 +56,5 @@ that is, the numbers you type on the Pages site are separate from the ones on a 
   (Google Docs 410 / deleted). One test, *2023 Vectors P1 P2*, has no solutions file published at
   all and is labelled `答案缺失`.
 - Files are mirrored for personal study; all rights belong to the original author.
+- This repo is public (free GitHub Pages only serves public repos); it contains the mirrored PDFs,
+  never the token or the progress gist.
