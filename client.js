@@ -404,9 +404,16 @@
       var r = doc.topics[String(ti)];
       if (!r) return;
       var rt = Number(r.t) || 0, lt = Number(tm[ti]) || 0;
-      if (!(rt > lt)) return;
+      var rq = r.q || {}, rn = 0, ln = 0;
+      Object.keys(rq).forEach(function(f){ if ((Number(rq[f]) || 0) > 0) rn++; });
+      t.items.forEach(function(it){ if (it.p && it.q && (Number(p[it.p]) || 0) > 0) ln++; });
+      // newer timestamp wins; on a tie (digits typed before sync existed have no
+      // timestamp) the side that actually has numbers wins, so a freshly seeded
+      // gist still reaches a second, empty device
+      var take = rt > lt || (rt === lt && rn > 0 && ln === 0);
+      if (!take) return;
       t.items.forEach(function(it){ if (it.p && it.q) delete p[it.p]; });
-      var q = r.q || {};
+      var q = rq;
       Object.keys(q).forEach(function(f){
         for (var i = 0; i < t.items.length; i++) {
           var it = t.items[i];
@@ -499,12 +506,35 @@
 
   function syncErr(e){
     var msg = (e && e.message) ? e.message : String(e);
-    if (e && e.status === 401) msg = 'token 无效或已过期';
+    if (e && e.status === 404) {
+      // the gist was deleted or its id is stale: forget it and rediscover / recreate
+      var st = loadSync();
+      if (st && st.gist) {
+        st.gist = '';
+        saveSync(st);
+        syncStatus('gist 不见了，正在自动重新连接…');
+        setTimeout(function(){ syncNow(false); }, 700);
+        return;
+      }
+      msg = 'gist 不存在';
+    } else if (e && e.status === 401) msg = 'token 无效或已过期';
     else if (e && e.status === 403) msg = 'GitHub 拒绝（限流或权限不足）';
-    else if (e && e.status === 404) msg = 'gist 不存在了，断开后重连一次';
     else if (e && e.name === 'TypeError') msg = '网络不通';
     syncStatus('同步失败：' + msg, 'err');
     syncBtnState('err');
+  }
+
+  /* digits typed before sync existed carry no timestamp; stamp them at connect time so
+     the gist they seed is "newer" than a second, still-empty device */
+  function stampLocalUntimed(){
+    var p = loadQ(), tm = qtime(), changed = false;
+    DATA.topics.forEach(function(t, ti){
+      if (Number(tm[ti]) || 0) return;
+      var has = 0;
+      t.items.forEach(function(it){ if (it.p && it.q && (Number(p[it.p]) || 0) > 0) has++; });
+      if (has) { tm[ti] = Date.now() - (DATA.topics.length - ti) * 50; changed = true; }
+    });
+    if (changed) writeJSON(LS_QT, tm);
   }
 
   function connectSync(token){
@@ -514,6 +544,7 @@
     syncBtnState('busy');
     return syncApi('/user', { token: token }).then(function(u){
       saveSync({ token: token, login: (u && u.login) || '', gist: null, last: 0 });
+      stampLocalUntimed();
       syncDirty = true;
       return ensureGist().then(function(){ return syncNow(false); });
     }).then(function(){
