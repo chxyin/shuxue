@@ -1,0 +1,4 @@
+﻿# local-only working folders / OS junk
+graphicdemos/
+.DS_Store
+Thumbs.db
